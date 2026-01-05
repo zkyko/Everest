@@ -19,7 +19,7 @@ export default function Header() {
     const navItems = [
         { path: '/home', label: t.home, icon: Home },
         { path: '/menu', label: t.menu, icon: Utensils },
-        { path: '/cart', label: t.cart, icon: ShoppingBag, badge: items.length },
+        { path: '/cart', label: t.cart, icon: ShoppingBag, badge: items.reduce((sum, item) => sum + item.quantity, 0) },
     ]
 
     const isActive = (path: string) => {

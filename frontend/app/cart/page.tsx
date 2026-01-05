@@ -37,9 +37,9 @@ export default function CartPage() {
     const modifierKey = item.modifiers ? JSON.stringify(item.modifiers) : 'none'
     const key = `${item.id}-${modifierKey}`
     if (!acc[key]) {
-      acc[key] = { ...item, quantity: 1, indices: [idx] }
+      acc[key] = { ...item, quantity: item.quantity, indices: [idx] }
     } else {
-      acc[key].quantity += 1
+      acc[key].quantity += item.quantity
       acc[key].indices.push(idx)
     }
     return acc
@@ -81,7 +81,7 @@ export default function CartPage() {
               <Box>
                 <Typography variant="h2" sx={{ fontSize: '1.5rem' }}>{t.title}</Typography>
                 <Typography variant="caption" color="text.secondary">
-                  {items.length} {lang === 'en' ? 'items' : 'परिकार'}
+                  {items.reduce((sum, item) => sum + item.quantity, 0)} {lang === 'en' ? 'items' : 'परिकार'}
                 </Typography>
               </Box>
             </Stack>
