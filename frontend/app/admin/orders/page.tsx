@@ -2,16 +2,19 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react'
 import {
-  Box, Container, Typography, Card, CardContent, Chip, IconButton,
-  CircularProgress, Button, Select, MenuItem, FormControl, InputLabel
+  Box, Typography, Card, CardContent, Chip, IconButton,
+  CircularProgress, Select, MenuItem, FormControl, InputLabel, Grid
 } from '@mui/material'
-import { Package, Clock, CheckCircle2, RefreshCw, ChevronRight } from 'lucide-react'
+import { Package, Clock, CheckCircle2, RefreshCw, ChevronRight, ChefHat, Timer, ArrowRight } from 'lucide-react'
+import { motion, AnimatePresence } from 'framer-motion'
 import api from '@/lib/api'
 import { useToast } from '@/components/Toast'
 import OrderDetailModal from '@/components/OrderDetailModal'
 import OrderAlert from '@/components/OrderAlert'
 import { statusColors } from '@/lib/theme'
 import { supabasePublic } from '@/lib/supabase-public'
+
+const MotionCard = motion(Card)
 
 export default function AdminOrders() {
   const { addToast } = useToast()
@@ -36,12 +39,15 @@ export default function AdminOrders() {
         !acknowledgedOrders.current.has(o.id)
       )
       
-      // Show alert for first unacknowledged order
       if (newOrders.length > 0 && !alertOrder) {
         setAlertOrder(newOrders[0])
       }
     } catch (err: any) {
       console.error('Error fetching orders:', err)
+      if (err.response?.status === 401) {
+        window.location.href = '/login'
+        return
+      }
       const errorMessage = err?.response?.data?.error || err?.response?.data?.detail || err?.message || 'Failed to load orders'
       addToast('error', errorMessage)
       setOrders([])
@@ -54,25 +60,18 @@ export default function AdminOrders() {
   useEffect(() => {
     fetchData()
     
-    // Set up Supabase Realtime subscription for instant updates
     const channel = supabasePublic
       .channel('admin-orders')
       .on(
         'postgres_changes',
-        {
-          event: '*', // Listen to all events (INSERT, UPDATE, DELETE)
-          schema: 'public',
-          table: 'orders'
-        },
+        { event: '*', schema: 'public', table: 'orders' },
         (payload) => {
           console.log('🔥 Realtime order update:', payload)
-          // Refresh data when any order changes
           fetchData()
         }
       )
       .subscribe()
 
-    // Keep polling as fallback (every 30 seconds instead of 10)
     const interval = setInterval(fetchData, 30000)
     
     return () => {
@@ -97,30 +96,38 @@ export default function AdminOrders() {
     }
   }
 
-  const handleAcknowledgeAlert = () => {
+  const handleAcknowledgeAlert = async () => {
     if (alertOrder) {
-      acknowledgedOrders.current.add(alertOrder.id)
-      setAlertOrder(null)
-      addToast('success', 'Order acknowledged')
+      try {
+        await api.post(`/admin/orders/${alertOrder.id}/status`, { status: 'PREP' })
+        acknowledgedOrders.current.add(alertOrder.id)
+        setAlertOrder(null)
+        addToast('success', 'Order sent to kitchen!')
+        fetchData()
+      } catch (error) {
+        console.error('Error acknowledging order:', error)
+        addToast('error', 'Failed to update order status')
+      }
     }
   }
 
   const getStatusColor = (status: string) => {
     switch (status) {
-      case 'NEW': return 'primary'
-      case 'PREP': return 'info'
-      case 'READY': return 'success'
-      case 'COMPLETED': return 'default'
-      default: return 'default'
+      case 'NEW': return statusColors.veryHigh // Red/Orange for urgency
+      case 'PREP': return statusColors.high // Orange/Yellow
+      case 'READY': return statusColors.low // Green
+      case 'COMPLETED': return '#888'
+      default: return '#888'
     }
   }
 
-  const getStatusIcon = (status: string) => {
+  const getStatusLabel = (status: string) => {
     switch (status) {
-      case 'NEW': return <Package size={16} />
-      case 'PREP': return <Clock size={16} />
-      case 'READY': return <CheckCircle2 size={16} />
-      default: return <Package size={16} />
+      case 'NEW': return 'New Order'
+      case 'PREP': return 'Preparing'
+      case 'READY': return 'Ready'
+      case 'COMPLETED': return 'Completed'
+      default: return status
     }
   }
 
@@ -137,8 +144,7 @@ export default function AdminOrders() {
   }
 
   return (
-    <Box sx={{ p: 3, maxWidth: 1400, mx: 'auto' }}>
-      {/* Order Alert Modal */}
+    <Box sx={{ p: 3, maxWidth: 1600, mx: 'auto' }}>
       <OrderAlert 
         open={!!alertOrder} 
         order={alertOrder} 
@@ -147,128 +153,180 @@ export default function AdminOrders() {
 
       <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 4 }}>
         <Box>
-          <Typography variant="h1" sx={{ mb: 1 }}>Orders</Typography>
-          <Typography variant="body2" color="text.secondary">Kitchen-style order view</Typography>
+          <Typography variant="h1" sx={{ mb: 1, letterSpacing: '-0.02em' }}>Live Orders</Typography>
+          <Typography variant="body1" color="text.secondary">Kitchen Display System</Typography>
         </Box>
         <Box sx={{ display: 'flex', gap: 2, alignItems: 'center' }}>
           <FormControl size="small" sx={{ minWidth: 150 }}>
-            <InputLabel>Filter Status</InputLabel>
             <Select
               value={statusFilter}
-              label="Filter Status"
               onChange={(e) => setStatusFilter(e.target.value)}
+              sx={{ borderRadius: 2 }}
             >
               <MenuItem value="all">All Orders</MenuItem>
               <MenuItem value="NEW">New</MenuItem>
-              <MenuItem value="PREP">In Prep</MenuItem>
+              <MenuItem value="PREP">Preparing</MenuItem>
               <MenuItem value="READY">Ready</MenuItem>
               <MenuItem value="COMPLETED">Completed</MenuItem>
             </Select>
           </FormControl>
-          <IconButton onClick={handleRefresh} disabled={refreshing}>
+          <IconButton 
+            onClick={handleRefresh} 
+            disabled={refreshing}
+            sx={{ bgcolor: 'action.hover', borderRadius: 2 }}
+          >
             <RefreshCw size={20} style={{ animation: refreshing ? 'spin 1s linear infinite' : 'none' }} />
           </IconButton>
         </Box>
       </Box>
 
-      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-        {filteredOrders.length === 0 ? (
-          <Card>
-            <CardContent sx={{ textAlign: 'center', py: 6 }}>
-              <Package size={48} color={statusColors.medium} style={{ margin: '0 auto 16px', opacity: 0.5 }} />
-              <Typography color="text.secondary">No orders found</Typography>
-            </CardContent>
-          </Card>
-        ) : (
-          filteredOrders.map((order: any, idx: number) => {
-            const itemCount = order.items?.reduce((sum: number, item: any) => sum + (item.quantity || 1), 0) || 1
-            return (
-              <Card 
-                key={order.id} 
-                sx={{ 
-                  borderLeft: `4px solid`, 
-                  borderColor: `${getStatusColor(order.status)}.main`,
-                  transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
-                  animation: 'slideInUp 0.4s cubic-bezier(0.4, 0, 0.2, 1)',
-                  animationDelay: `${idx * 0.05}s`,
-                  animationFillMode: 'both',
-                  '&:hover': {
-                    transform: 'translateX(4px)',
-                    boxShadow: 4
-                  }
-                }}
-              >
-                <CardContent>
-                  <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexGrow: 1 }}>
-                      <Box sx={{ 
-                        width: 48, 
-                        height: 48, 
-                        borderRadius: 2, 
-                        bgcolor: `${getStatusColor(order.status)}.main15`,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        color: `${getStatusColor(order.status)}.main`
-                      }}>
-                        {getStatusIcon(order.status)}
-                      </Box>
-                      <Box sx={{ flexGrow: 1 }}>
-                        <Typography variant="h6" sx={{ fontWeight: 600, mb: 0.5 }}>
-                          #{String(order.id).slice(-6)} • {order.customer_name || 'Guest'}
-                        </Typography>
-                        <Typography variant="body2" color="text.secondary">
-                          {itemCount} {itemCount === 1 ? 'item' : 'items'} • ${parseFloat(order.total_amount || 0).toFixed(2)}
-                        </Typography>
-                        {order.created_at && (
-                          <Typography variant="caption" color="text.secondary">
-                            {new Date(order.created_at).toLocaleString()}
+      <Grid container spacing={3}>
+        <AnimatePresence>
+          {filteredOrders.length === 0 ? (
+            <Grid item xs={12}>
+              <Box sx={{ 
+                textAlign: 'center', 
+                py: 12, 
+                bgcolor: 'rgba(0,0,0,0.02)', 
+                borderRadius: 4,
+                border: '2px dashed rgba(0,0,0,0.05)'
+              }}>
+                <ChefHat size={64} style={{ margin: '0 auto 16px', opacity: 0.2 }} />
+                <Typography variant="h3" color="text.secondary" sx={{ mb: 1 }}>All caught up!</Typography>
+                <Typography color="text.secondary">Waiting for new orders...</Typography>
+              </Box>
+            </Grid>
+          ) : (
+            filteredOrders.map((order: any) => {
+              const itemCount = order.items?.reduce((sum: number, item: any) => sum + (item.quantity || 1), 0) || 1
+              const timeSince = Math.floor((new Date().getTime() - new Date(order.created_at).getTime()) / 60000)
+              
+              return (
+                <Grid item xs={12} md={6} lg={4} key={order.id}>
+                  <MotionCard 
+                    layout
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, scale: 0.95 }}
+                    transition={{ duration: 0.3 }}
+                    sx={{ 
+                      height: '100%',
+                      position: 'relative',
+                      overflow: 'visible',
+                      border: 'none',
+                      boxShadow: order.status === 'NEW' 
+                        ? '0 12px 40px rgba(231, 76, 60, 0.15)' 
+                        : '0 4px 20px rgba(0,0,0,0.05)',
+                      bgcolor: 'background.paper',
+                      '&:hover': { translateY: -4 }
+                    }}
+                  >
+                    {/* Status Stripe */}
+                    <Box sx={{ 
+                      position: 'absolute', 
+                      top: 0, left: 0, bottom: 0, width: 6, 
+                      bgcolor: getStatusColor(order.status),
+                      borderTopLeftRadius: 16,
+                      borderBottomLeftRadius: 16
+                    }} />
+
+                    <CardContent sx={{ p: 3, pl: 4 }}>
+                      {/* Header */}
+                      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 3 }}>
+                        <Box>
+                           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.5 }}>
+                            <Typography variant="h5" sx={{ fontWeight: 800 }}>
+                              #{String(order.id).slice(-4)}
+                            </Typography>
+                            {order.status === 'NEW' && (
+                              <Chip 
+                                label="NEW" 
+                                size="small" 
+                                sx={{ 
+                                  bgcolor: 'error.main', 
+                                  color: 'white', 
+                                  fontWeight: 800,
+                                  height: 20,
+                                  fontSize: '0.7rem'
+                                }} 
+                              />
+                            )}
+                          </Box>
+                          <Typography variant="body1" sx={{ fontWeight: 600 }}>
+                            {order.customer_name || 'Guest'}
                           </Typography>
-                        )}
+                        </Box>
+                        <Box sx={{ textAlign: 'right' }}>
+                         <Typography variant="h6" sx={{ fontWeight: 700, color: 'primary.main' }}>
+                            ${parseFloat(order.total_amount || 0).toFixed(2)}
+                          </Typography>
+                          <Typography variant="caption" color="text.secondary" sx={{ display: 'flex', alignItems: 'center', gap: 0.5, justifyContent: 'flex-end' }}>
+                            <Timer size={12} />
+                            {timeSince}m ago
+                          </Typography>
+                        </Box>
                       </Box>
-                    </Box>
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-                      <FormControl size="small" sx={{ minWidth: 120 }}>
-                        <Select
-                          value={order.status}
-                          onChange={(e) => handleStatusUpdate(order.id, e.target.value)}
+
+                      {/* Items Preview */}
+                      <Box sx={{ 
+                        p: 2, 
+                        bgcolor: 'action.hover', 
+                        borderRadius: 2, 
+                        mb: 3,
+                        border: '1px solid',
+                        borderColor: 'divider'
+                      }}>
+                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+                          <Package size={18} color="#666" />
+                          <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                            {itemCount} {itemCount === 1 ? 'Item' : 'Items'}
+                          </Typography>
+                        </Box>
+                      </Box>
+
+                      {/* Actions */}
+                      <Box sx={{ display: 'flex', gap: 1 }}>
+                        <FormControl size="small" fullWidth>
+                          <Select
+                            value={order.status}
+                            onChange={(e) => handleStatusUpdate(order.id, e.target.value)}
+                            sx={{ 
+                              borderRadius: 2,
+                              bgcolor: 'background.paper',
+                              fontSize: '0.875rem',
+                              fontWeight: 600
+                            }}
+                          >
+                            <MenuItem value="NEW">New</MenuItem>
+                            <MenuItem value="PREP">Preparing</MenuItem>
+                            <MenuItem value="READY">Ready</MenuItem>
+                            <MenuItem value="COMPLETED">Completed</MenuItem>
+                          </Select>
+                        </FormControl>
+                        <IconButton
+                          onClick={() => {
+                            setSelectedOrder(order)
+                            setDetailModalOpen(true)
+                          }}
                           sx={{ 
-                            '& .MuiSelect-select': { 
-                              fontWeight: 600,
-                              textTransform: 'uppercase',
-                              fontSize: '0.75rem'
-                            }
+                            bgcolor: 'primary.main', 
+                            color: 'white',
+                            borderRadius: 2,
+                            '&:hover': { bgcolor: 'primary.dark' }
                           }}
                         >
-                          <MenuItem value="NEW">NEW</MenuItem>
-                          <MenuItem value="PREP">PREP</MenuItem>
-                          <MenuItem value="READY">READY</MenuItem>
-                          <MenuItem value="COMPLETED">COMPLETED</MenuItem>
-                        </Select>
-                      </FormControl>
-                      <IconButton
-                        onClick={() => {
-                          setSelectedOrder(order)
-                          setDetailModalOpen(true)
-                        }}
-                        sx={{
-                          '&:hover': {
-                            bgcolor: 'action.hover',
-                          }
-                        }}
-                      >
-                        <ChevronRight size={20} />
-                      </IconButton>
-                    </Box>
-                  </Box>
-                </CardContent>
-              </Card>
-            )
-          })
-        )}
-      </Box>
+                          <ArrowRight size={20} />
+                        </IconButton>
+                      </Box>
+                    </CardContent>
+                  </MotionCard>
+                </Grid>
+              )
+            })
+          )}
+        </AnimatePresence>
+      </Grid>
 
-      {/* Order Detail Modal */}
       <OrderDetailModal
         open={detailModalOpen}
         order={selectedOrder}
