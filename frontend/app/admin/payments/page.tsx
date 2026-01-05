@@ -12,13 +12,14 @@ import { statusColors } from '@/lib/theme'
 export default function AdminPayments() {
   const [status, setStatus] = useState({
     connected: true,
-    mode: 'test',
+    mode: 'sandbox', // Toast uses sandbox/production
     lastPayment: null as any,
     lastWebhook: null as any
   })
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
+    // Simulate fetching status
     const fetchStatus = async () => {
       try {
         const response = await api.get('/admin/payments')
@@ -47,7 +48,7 @@ export default function AdminPayments() {
       <Card sx={{ mb: 3 }}>
         <CardContent>
           <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2 }}>
-            <Typography variant="h2">Stripe Status</Typography>
+            <Typography variant="h2">Toast POS Status</Typography>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
               {status.connected ? (
                 <CheckCircle2 size={24} color={statusColors.low} />
@@ -60,19 +61,19 @@ export default function AdminPayments() {
             </Box>
           </Box>
           <Box sx={{ mb: 3 }}>
-            <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>Mode:</Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>Environment:</Typography>
             <Chip
-              label={status.mode === 'test' ? 'Test' : 'Live'}
-              color={status.mode === 'test' ? 'warning' : 'success'}
+              label={status.mode === 'sandbox' ? 'Sandbox' : 'Production'}
+              color={status.mode === 'sandbox' ? 'warning' : 'success'}
               size="small"
             />
           </Box>
           <Button
             variant="outlined"
             startIcon={<ExternalLink size={18} />}
-            onClick={() => window.open('https://dashboard.stripe.com', '_blank')}
+            onClick={() => window.open('https://www.toasttab.com/login', '_blank')}
           >
-            Open Stripe Dashboard
+            Open Toast Dashboard
           </Button>
         </CardContent>
       </Card>
@@ -82,7 +83,7 @@ export default function AdminPayments() {
           <Card>
             <CardContent>
               <Typography variant="h6" sx={{ fontWeight: 600, mb: 2 }}>
-                Last Payment Received
+                Last Payment Processed
               </Typography>
               {status.lastPayment ? (
                 <Box>
@@ -95,7 +96,7 @@ export default function AdminPayments() {
                 </Box>
               ) : (
                 <Typography variant="body2" color="text.secondary">
-                  No payments yet
+                  No payments recorded yet
                 </Typography>
               )}
             </CardContent>
@@ -106,7 +107,7 @@ export default function AdminPayments() {
           <Card>
             <CardContent>
               <Typography variant="h6" sx={{ fontWeight: 600, mb: 2 }}>
-                Last Webhook Received
+                Last Order Sync
               </Typography>
               {status.lastWebhook ? (
                 <Box>
@@ -119,7 +120,7 @@ export default function AdminPayments() {
                 </Box>
               ) : (
                 <Typography variant="body2" color="text.secondary">
-                  No webhooks yet
+                  No sync events yet
                 </Typography>
               )}
             </CardContent>
