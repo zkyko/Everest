@@ -14,6 +14,7 @@ import { useToast } from '@/components/Toast'
 import MenuItemModal from '@/components/MenuItemModal'
 import { useLanguageStore } from '@/lib/store/languageStore'
 import { translations } from '@/lib/translations'
+import CartFAB from '@/components/CartFAB'
 
 const MotionBox = motion(Box)
 const MotionGrid = motion(Grid)
@@ -72,7 +73,6 @@ export default function MenuPage() {
 
   const handleAddToCart = (detailedItem: any) => {
     addItem(detailedItem)
-    addToast('success', 'Added to cart!')
   }
 
   return (
@@ -252,6 +252,9 @@ export default function MenuPage() {
         }}
         onAddToCart={handleAddToCart}
       />
+      
+      {/* Floating Cart Button */}
+      <CartFAB />
     </Box>
   )
 }

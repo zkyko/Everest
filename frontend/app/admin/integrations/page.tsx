@@ -22,8 +22,8 @@ export default function AdminIntegrations() {
         // Fallback data
         setIntegrations([
           { name: 'Database', status: 'healthy', last_check: new Date(), message: null },
-          { name: 'Stripe API', status: 'healthy', last_check: new Date(), message: null },
-          { name: 'Stripe Webhooks', status: 'healthy', last_check: new Date(), message: null },
+          { name: 'Toast POS API', status: 'healthy', last_check: new Date(), message: 'Connected' },
+          { name: 'Toast Webhooks', status: 'healthy', last_check: new Date(), message: 'Listening' },
           { name: 'Email', status: 'disabled', last_check: null, message: 'Not configured' },
           { name: 'SMS', status: 'disabled', last_check: null, message: 'Not configured' },
         ])

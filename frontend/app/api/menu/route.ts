@@ -39,7 +39,11 @@ export async function GET() {
         .sort((a: any, b: any) => a.display_order - b.display_order) || []
     }))
     
-    return NextResponse.json({ categories: sortedCategories || [] })
+    return NextResponse.json({ categories: sortedCategories || [] }, {
+      headers: {
+        'Cache-Control': 'no-store, max-age=0',
+      }
+    })
   } catch (error: any) {
     console.error('Menu API error:', error)
     return NextResponse.json(
